@@ -58,3 +58,18 @@ def test_h1_check_flags_an_inconsistent_configuration():
     result = {key: (ok, total) for key, ok, total in check_h1(broken)}
     assert result["sqli"] == (15, 16)
     assert result["xss"] == (16, 16)
+
+
+def test_robustness_ignores_a_single_extreme_value(tmp_path):
+    """One 40x slower request must not create a 'significant' layer on the log scale or in the medians."""
+    from harness.latency import write_latency_csv
+    from harness.robustness import analyse_robustness, read_latency_csv
+
+    samples = synthetic_samples(data_cost_ms=0.0)
+    victim = next(s for s in samples if s.layers == Layers(os=True) and s.endpoint == "prescription")
+    samples[samples.index(victim)] = Sample(victim.layers, victim.endpoint, victim.repetition, 80.0)
+    write_latency_csv(samples, tmp_path / "latency.csv")
+    report = analyse_robustness(read_latency_csv(tmp_path / "latency.csv"))
+    assert report["significant_log"] == []
+    assert report["significant_median"] == []
+    assert any(e["millis"] == 80.0 for e in report["extreme_values"])

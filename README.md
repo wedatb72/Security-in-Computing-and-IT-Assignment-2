@@ -35,6 +35,7 @@ python run_attacks.py --layers os,db -v   # any combination, one line per payloa
 python -m pytest -q                       # automated tests
 python -m mediportal.app --layers all     # portal in the browser: http://127.0.0.1:5000
 python run_evaluation.py                  # full evaluation, about 1 to 2 minutes
+python run_robustness.py                  # robustness checks on an existing results/latency.csv
 ```
 
 ## Evaluation (`run_evaluation.py`)
@@ -48,9 +49,14 @@ python run_evaluation.py                  # full evaluation, about 1 to 2 minute
    checks, Tukey HSD against the baseline, and the main effect of each layer in
    the 2^4 factorial design. **H2** (no layer adds a significant delay) is
    decided on the main effects with a Bonferroni correction (12 tests).
+5. **Robustness** (`harness/robustness.py`): the same main effects on
+   log-transformed response times, medians with Mann-Whitney U tests, Levene on
+   the log scale, and a list of extreme values (Q3 + 3 x IQR per configuration),
+   which are reported but never removed.
 
 Output in `results/`: `matrix.csv`, `payload_results.csv`, `latency.csv`,
 `stats.md`, `stats.json` (including Python version and platform),
+`robustness.md`, `robustness.json`,
 `matrix_heatmap.png` and `latency_boxplot.png`.
 
 Test accounts (synthetic): `an.patient` / `Mango#Tree91` (patient),

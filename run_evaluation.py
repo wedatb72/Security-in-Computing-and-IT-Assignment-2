@@ -6,7 +6,8 @@ Steps:
        is active, and succeeds otherwise
     3. Latency of legitimate requests under every configuration
     4. Statistics: one-way ANOVA, Tukey HSD, factorial main effects (H2)
-    5. Figures and CSV/Markdown/JSON files in the results/ folder
+    5. Robustness checks: log scale, medians, extreme values
+    6. Figures and CSV/Markdown/JSON files in the results/ folder
 
 Usage:
     python run_evaluation.py                  # 30 repetitions, seed 42
@@ -30,6 +31,7 @@ from harness import RESPONSIBLE_LAYERS
 from harness.latency import measure_latency, write_latency_csv
 from harness.matrix import redundancy_report, run_matrix, write_matrix_csv, write_payload_csv
 from harness.plots import plot_latency, plot_matrix
+from harness.robustness import analyse_robustness, write_robustness
 from harness.stats import analyse, write_report
 from mediportal.config import Layers
 
@@ -127,6 +129,13 @@ def main() -> None:
     console.print(f"* Bonferroni-corrected alpha = {report['alpha_corrected']:.4f}")
     console.print("[bold]H2[/bold] (no layer adds a significant delay): "
                   + ("[green]supported[/green]" if report["h2_supported"] else "[red]rejected[/red]"))
+
+    robust = analyse_robustness(samples)
+    write_robustness(robust, RESULTS / "robustness.json", RESULTS / "robustness.md")
+    def pairs(items):
+        return ", ".join(f"{layer} on {endpoint}" for layer, endpoint in items) or "none"
+    console.print(f"Robustness, significant on the log scale: {pairs(robust['significant_log'])}")
+    console.print(f"Robustness, significant in the medians:   {pairs(robust['significant_median'])}")
 
     console.print(f"\nResults written to {RESULTS}/  ({time.perf_counter() - started:.0f} s)")
 
