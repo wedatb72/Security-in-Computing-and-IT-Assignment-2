@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>MediPortal</title>
+  <style>
+    body { font-family: system-ui, sans-serif; margin: 2rem auto; max-width: 860px; color: #1d2a33; }
+    header { display: flex; justify-content: space-between; border-bottom: 2px solid #0b6e70; margin-bottom: 1.5rem; }
+    header a { color: #0b6e70; margin-left: 1rem; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #c9d3d8; padding: .4rem .6rem; text-align: left; }
+    .error { color: #a4161a; }
+    .note { border-left: 4px solid #0b6e70; padding: .3rem .8rem; margin: .6rem 0; background: #f3f8f8; }
+    pre { background: #f4f4f4; padding: .8rem; white-space: pre-wrap; }
+  </style>
+</head>
+<body>
+<header>
+  <h1>MediPortal</h1>
+  {% if user %}
+  <nav>
+    Signed in as {{ user.username }} ({{ user.role }})
+    <a href="{{ url_for('dashboard') }}">Dashboard</a>
+    <a href="{{ url_for('logout') }}">Sign out</a>
+  </nav>
+  {% endif %}
+</header>
+{% block content %}{% endblock %}
+</body>
+</html>

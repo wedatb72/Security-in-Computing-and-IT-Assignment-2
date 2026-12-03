@@ -1,0 +1,21 @@
+# Python environments and caches
+.venv/
+venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# OS files
+.DS_Store
+
+# Local databases and Flask instance folder
+*.db
+*.sqlite
+*.sqlite3
+instance/
+
+# Secrets and keys
+.env
+.env.*
+*.pem
+*.key

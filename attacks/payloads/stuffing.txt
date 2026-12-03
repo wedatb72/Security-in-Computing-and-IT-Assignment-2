@@ -1,0 +1,22 @@
+# Attack 4: credential pairs from a synthetic "leaked" list (20).
+# Two pairs are valid because staff reused passwords from other websites.
+dr.nguyen:password123
+dr.nguyen:Nguyen1985
+dr.tran:Summer2023!
+dr.tran:summer2023
+admin:admin
+admin:Admin123!
+admin:P@ssw0rd
+nurse.le:letmein123
+nurse.le:letmein
+an.patient:123456
+an.patient:Mango2020
+binh.patient:qwerty
+binh.patient:Binh1985
+hoang.em:iloveyou
+le.cuong:Cuong@72
+pham.dung:dung2001
+reception:Welcome1
+it.support:Support2024
+pharmacy:Pharm123
+lab.tech:LabTech!1

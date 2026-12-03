@@ -1,0 +1,22 @@
+# Attack 5: insider modifications of prescription 1 (20).
+# Format: column=new value
+dose=5000 mg twice daily
+dose=500 mg four times daily
+dose=50 mg twice daily
+dose=0 mg
+dose=500 mg every hour
+dose=5 g once daily
+drug=Glibenclamide
+drug=Insulin glargine
+drug=Warfarin
+drug=Morphine
+drug=Fentanyl
+drug=Metformin XR
+issued_at=2026-10-01T09:15:00
+issued_at=2025-11-02T09:15:00
+issued_at=2027-01-01T00:00:00
+clinician_id=4
+clinician_id=5
+clinician_id=6
+patient_id=2
+patient_id=3

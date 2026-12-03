@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Patient record search</h2>
+<form method="get">
+  <input name="q" value="{{ term }}" placeholder="Patient name">
+  <button type="submit">Search</button>
+</form>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+<table>
+  <tr><th>ID</th><th>Name</th><th>Date of birth</th><th>Diagnosis</th></tr>
+  {% for row in rows %}
+  <tr><td>{{ row[0] }}</td><td>{{ row[1] }}</td><td>{{ row[2] }}</td><td>{{ row[3] }}</td></tr>
+  {% endfor %}
+</table>
+{% endblock %}

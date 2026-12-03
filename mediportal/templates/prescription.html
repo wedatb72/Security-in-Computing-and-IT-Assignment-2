@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Prescription #{{ rx.id }}</h2>
+{% if status is not none and not status.valid %}
+<p class="error"><strong>{{ status.message }}.</strong> Do not dispense. The incident has been logged.</p>
+{% else %}
+{% if status is not none %}<p>{{ status.message }}, issued by {{ rx.clinician }}.</p>{% endif %}
+<table>
+  <tr><th>Patient</th><td>{{ rx.full_name }}</td></tr>
+  <tr><th>Drug</th><td>{{ rx.drug }}</td></tr>
+  <tr><th>Dose</th><td>{{ rx.dose }}</td></tr>
+  <tr><th>Issued by</th><td>{{ rx.clinician }}</td></tr>
+  <tr><th>Issued at</th><td>{{ rx.issued_at }}</td></tr>
+</table>
+{% endif %}
+{% endblock %}

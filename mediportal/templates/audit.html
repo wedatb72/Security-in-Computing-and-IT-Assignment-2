@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Audit log</h2>
+{% if not enabled %}
+<p>The audit log is part of the data layer, which is switched off.</p>
+{% else %}
+{% if chain[0] %}
+<p>Hash chain verified: no entry has been altered or removed from the middle of the log.</p>
+{% else %}
+<p class="error"><strong>Hash chain broken at entry {{ chain[1] }}.</strong> The log has been tampered with.</p>
+{% endif %}
+<table>
+  <tr><th>#</th><th>Time (UTC)</th><th>User</th><th>Action</th><th>Detail</th><th>Hash</th></tr>
+  {% for e in entries %}
+  <tr><td>{{ e.id }}</td><td>{{ e.created_at }}</td><td>{{ e.user_id }}</td><td>{{ e.action }}</td><td>{{ e.detail }}</td><td><code>{{ e.entry_hash[:12] }}</code></td></tr>
+  {% endfor %}
+</table>
+{% endif %}
+{% endblock %}

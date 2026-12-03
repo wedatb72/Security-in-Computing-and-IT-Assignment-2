@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Dashboard</h2>
+<ul>
+  <li><a href="{{ url_for('search_patients') }}">Search patient records</a></li>
+  {% if user.role in ('clinician', 'admin') %}
+  <li><a href="{{ url_for('patient_notes', patient_id=1) }}">Clinical notes (patient 1)</a></li>
+  <li><a href="{{ url_for('devices') }}">Medical device health check</a></li>
+  {% endif %}
+  <li><a href="{{ url_for('prescription', prescription_id=1) }}">Prescription 1</a></li>
+  {% if user.role == 'admin' %}<li><a href="{{ url_for('audit_log') }}">Audit log</a></li>{% endif %}
+</ul>
+{% endblock %}

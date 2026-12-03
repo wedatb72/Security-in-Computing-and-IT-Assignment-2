@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Clinical notes: {{ patient.full_name }}</h2>
+{% if error %}<p class="error">{{ error }}</p>{% endif %}
+{% for note in notes %}
+<div class="note">
+  <small>{{ note.author }}, {{ note.created_at }}</small>
+  {% if escape_notes %}
+  {# Application layer: the note body is HTML-escaped on output. #}
+  <div class="note-body">{{ note.body }}</div>
+  {% else %}
+  {# VULNERABLE (attack 2): the note body is rendered without escaping. #}
+  <div class="note-body">{{ note.body|safe }}</div>
+  {% endif %}
+</div>
+{% else %}
+<p>No notes yet.</p>
+{% endfor %}
+<form method="post">
+  <p><textarea name="body" rows="4" cols="70" placeholder="New clinical note"></textarea></p>
+  <p><button type="submit">Add note</button></p>
+</form>
+{% endblock %}

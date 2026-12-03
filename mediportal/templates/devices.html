@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block content %}
+<h2>Medical device health check</h2>
+<table>
+  <tr><th>Device</th><th>Host</th></tr>
+  {% for d in devices %}<tr><td>{{ d.name }}</td><td>{{ d.host }}</td></tr>{% endfor %}
+</table>
+<form method="post" action="{{ url_for('ping_device') }}">
+  <p><input name="host" placeholder="Device host, e.g. 127.0.0.1"> <button type="submit">Ping</button></p>
+</form>
+{% if output is not none %}<h3>Result</h3><pre>{{ output }}</pre>{% endif %}
+{% endblock %}
