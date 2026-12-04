@@ -15,12 +15,13 @@ it to a network.
 | 1 | Vulnerable baseline and five attack scripts | done |
 | 2 | Security layers (app, os, db, data) with on/off switches | done |
 | 3 | Evaluation harness: 16 configurations, block matrix, ANOVA | done |
-| 4 | Presentation demo script | planned |
+| 4 | Presentation (recorded video) | done |
 
 ## Setup (macOS, Python 3.11 or newer)
 
 ```bash
-cd mediportal
+git clone https://github.com/wedatb72/Security-in-Computing-and-IT-Assignment-2.git
+cd Security-in-Computing-and-IT-Assignment-2
 python3 -m venv .venv
 source .venv/bin/activate
 pip install -r requirements.txt
@@ -36,6 +37,7 @@ python -m pytest -q                       # automated tests
 python -m mediportal.app --layers all     # portal in the browser: http://127.0.0.1:5000
 python run_evaluation.py                  # full evaluation, about 1 to 2 minutes
 python run_robustness.py                  # robustness checks on an existing results/latency.csv
+python run_review_checks.py               # weaknesses outside the payload sets (see Limitations)
 ```
 
 ## Evaluation (`run_evaluation.py`)
@@ -82,20 +84,39 @@ Each attack has 20 payloads in `attacks/payloads/`. All patient data is syntheti
 |---|---|---|
 | `app` | Search allow-list, output encoding, CSP and security headers, device allow-list, login throttling (5 failures / 15 min), TOTP MFA for staff | 1, 2, 3, 4 |
 | `os` | `ping` without a shell (argument list), option-injection guard, absolute program path, minimal environment, timeout | 3 |
-| `db` | Parameterised queries, read-only connections, plain-text trigger on notes, append-only prescriptions | 1, 2, 5 |
-| `data` | AES-256-GCM diagnosis encryption with per-patient HKDF keys and key-release check, Ed25519 prescription signatures, SHA-256 hash-chained audit log | 1 (clinical data only), 5 |
+| `db` | Parameterised queries, read-only connections, plain-text trigger on notes, append-only prescriptions | 1, 2, 5 (UPDATE and DELETE only) |
+| `data` | AES-256-GCM diagnosis encryption with per-patient HKDF keys and key-release check, Ed25519 prescription signatures, SHA-256 hash-chained audit log | 1 (diagnoses only), 5 |
 
 Measured with 20 payloads per attack, every attack except credential stuffing is
 stopped by at least two independent layers. Credential stuffing depends on the
 application layer alone (throttling and MFA are both application controls).
+A code review after the measured run found two bypasses outside the payload
+sets (see Limitations). Against them, only SQL injection, stored XSS and command
+injection keep two independent layers; insider tampering rests on the data layer.
 
 ## Limitations
 
-- With only the data layer active, SQL injection still reveals the names of
-  other patients: only diagnoses are encrypted. The SQL injection oracle counts
-  clinical data and password hashes, and reports name leaks as evidence.
-- The hash chain detects edited or removed entries inside the log, but not the
-  removal of the newest entries; that would need an external anchor.
+`run_review_checks.py` reproduces the first five points.
+
+- With only the data layer active, SQL injection still reveals other columns:
+  only diagnoses are encrypted. A UNION payload that puts password hashes or
+  other patients' prescriptions outside the diagnosis column leaks them, and
+  names leak as well. The 20 payloads place hashes only in the diagnosis column.
+- The append-only trigger does not stop `INSERT OR REPLACE` (SQLite does not
+  fire DELETE triggers for REPLACE unless recursive triggers are on) or a forged
+  new prescription. Only the data layer's signature detects both. A trigger that
+  refuses an INSERT with an existing id would close the REPLACE bypass.
+- The audit hash chain uses no key. An insider who can write the database can
+  edit an entry and recompute every later hash. It also does not detect the
+  removal of the newest entries. Fixes: HMAC-SHA256 and an external anchor.
+- A successful login resets the throttle counter of its address, so an attacker
+  with an own account can keep guessing. There is no per-account limit.
+- A TOTP code is accepted more than once within its time step.
+- Credential stuffing results depend on the list: both valid pairs belong to
+  staff, so TOTP alone blocks them. A valid patient pair would pass the
+  application layer if it came before the throttle took effect.
+- Most of the data layer's latency comes from writing one audit entry (INSERT
+  and commit) per search or prescription request, not from cryptography.
 - Keys are generated per instance and held in memory. A real deployment would
   keep them in a hardware security module or key management service.
 - Running the portal as an unprivileged operating system user is part of the
@@ -108,6 +129,7 @@ mediportal/      Flask application, database seed, templates, layer config
 mediportal/layers/  app_layer, os_layer, db_layer, data_layer
 harness/         block matrix, latency measurement, statistics, figures
 run_evaluation.py   full evaluation, writes results/
+run_review_checks.py  bypasses and cost breakdown found in the code review
 attacks/         one module per attack + payload files
 tests/           pytest suite
 run_attacks.py   command-line attack runner
