@@ -1,0 +1,13 @@
+Output of run_review_checks.py at commit bafa74b, before the four fixes
+(Linux container, Python 3, 4 December 2026). Check 1 then compared the
+database layer with and without the candidate trigger that is now part of it.
+
+[WEAK] 1 REPLACE (db layer): change accepted=True, shown as genuine=True
+[ok  ] 1 REPLACE (db layer + candidate trigger): change accepted=False, shown as genuine=False
+[ok  ] 1 REPLACE (data layer): the signature check detects the change
+[WEAK] 2 DATA only, password hashes in another column: leaked=True
+[WEAK] 2 DATA only, prescriptions in another column: leaked=True
+[WEAK] 3 audit chain recomputed by insider: after edit (False, 2), after recomputing all hashes (True, None)
+[WEAK] 4 throttle reset by own login: 40 guesses, 0 refused with 429
+[WEAK] 5 TOTP code reused: same code twice -> [302, 302]
+6 data layer cost per call: decrypt one diagnosis 0.006 ms, verify one signature 0.112 ms, audit INSERT + commit 0.888 ms

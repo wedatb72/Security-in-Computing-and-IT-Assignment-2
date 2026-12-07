@@ -142,10 +142,10 @@ def test_audit_chain_detects_edited_entry():
     staff_client(app).get("/prescriptions/1")
     conn = sqlite3.connect(app.config["DB_PATH"])
     conn.row_factory = sqlite3.Row
-    assert data_layer.verify_audit_chain(conn) == (True, None)
+    assert data_layer.verify_audit_chain(conn, app.config["AUDIT_KEY"]) == (True, None)
     conn.execute("UPDATE audit_log SET detail = 'nothing to see' WHERE id = 1")
     conn.commit()
-    assert data_layer.verify_audit_chain(conn) == (False, 1)
+    assert data_layer.verify_audit_chain(conn, app.config["AUDIT_KEY"]) == (False, 1)
     conn.close()
 
 

@@ -4,9 +4,9 @@
 
 | Endpoint | F | df | p | eta squared | Kruskal-Wallis p | Levene p |
 |---|---|---|---|---|---|---|
-| search | 408.67 | 15, 464 | < 0.001 | 0.930 | < 0.001 | 0.010 |
-| notes | 2.50 | 15, 464 | 0.001 | 0.075 | < 0.001 | 0.663 |
-| prescription | 2.20 | 15, 464 | 0.006 | 0.066 | < 0.001 | 0.436 |
+| search | 2.08 | 15, 464 | 0.010 | 0.063 | < 0.001 | 0.406 |
+| notes | 3.76 | 15, 464 | < 0.001 | 0.108 | < 0.001 | 0.640 |
+| prescription | 793.98 | 15, 464 | < 0.001 | 0.963 | < 0.001 | < 0.001 |
 
 ## Main effect of each layer (2^4 factorial design)
 
@@ -14,67 +14,67 @@ Bonferroni-corrected alpha = 0.05 / 12 = 0.0042
 
 | Endpoint | Layer | Mean off (ms) | Mean on (ms) | Effect (ms) | Effect (%) | F(1, df) | p | Partial eta squared | Significant |
 |---|---|---|---|---|---|---|---|---|---|
-| search | app | 0.715 | 0.726 | +0.011 | +1.5 | 3.30 | 0.070 | 0.007 | no |
-| search | os | 0.727 | 0.715 | -0.012 | -1.7 | 4.55 | 0.033 | 0.010 | no |
-| search | db | 0.656 | 0.786 | +0.130 | +19.9 | 503.14 | < 0.001 | 0.520 | yes |
-| search | data | 0.503 | 0.939 | +0.436 | +86.6 | 5608.60 | < 0.001 | 0.924 | yes |
-| notes | app | 0.442 | 0.449 | +0.007 | +1.6 | 5.06 | 0.025 | 0.011 | no |
-| notes | os | 0.446 | 0.444 | -0.002 | -0.4 | 0.27 | 0.606 | 0.001 | no |
-| notes | db | 0.438 | 0.452 | +0.015 | +3.4 | 20.69 | < 0.001 | 0.043 | yes |
-| notes | data | 0.443 | 0.448 | +0.005 | +1.1 | 2.45 | 0.119 | 0.005 | no |
-| prescription | app | 0.924 | 0.776 | -0.149 | -16.1 | 0.92 | 0.339 | 0.002 | no |
-| prescription | os | 0.773 | 0.927 | +0.154 | +19.9 | 0.98 | 0.323 | 0.002 | no |
-| prescription | db | 0.867 | 0.833 | -0.034 | -3.9 | 0.05 | 0.827 | 0.000 | no |
-| prescription | data | 0.498 | 1.202 | +0.704 | +141.5 | 20.59 | < 0.001 | 0.042 | yes |
+| search | app | 0.770 | 0.958 | +0.189 | +24.5 | 1.24 | 0.267 | 0.003 | no |
+| search | os | 0.777 | 0.951 | +0.175 | +22.5 | 1.06 | 0.304 | 0.002 | no |
+| search | db | 0.879 | 0.849 | -0.031 | -3.5 | 0.03 | 0.857 | 0.000 | no |
+| search | data | 0.506 | 1.223 | +0.717 | +141.8 | 17.87 | < 0.001 | 0.037 | yes |
+| notes | app | 0.439 | 0.454 | +0.015 | +3.4 | 19.89 | < 0.001 | 0.041 | yes |
+| notes | os | 0.447 | 0.446 | -0.000 | -0.0 | 0.00 | 0.986 | 0.000 | no |
+| notes | db | 0.438 | 0.455 | +0.016 | +3.7 | 23.62 | < 0.001 | 0.048 | yes |
+| notes | data | 0.445 | 0.448 | +0.002 | +0.5 | 0.44 | 0.506 | 0.001 | no |
+| prescription | app | 0.828 | 0.834 | +0.006 | +0.8 | 1.08 | 0.299 | 0.002 | no |
+| prescription | os | 0.828 | 0.834 | +0.006 | +0.7 | 0.83 | 0.362 | 0.002 | no |
+| prescription | db | 0.760 | 0.903 | +0.143 | +18.8 | 544.15 | < 0.001 | 0.540 | yes |
+| prescription | data | 0.504 | 1.158 | +0.654 | +129.7 | 11348.70 | < 0.001 | 0.961 | yes |
 
 ## Each configuration against the baseline (Tukey HSD)
 
 | Endpoint | Configuration | Mean (ms) | Difference (ms) | Overhead (%) | Tukey p |
 |---|---|---|---|---|---|
-| search | data | 0.871 | +0.431 | +97.7 | < 0.001 |
-| search | db | 0.550 | +0.109 | +24.7 | < 0.001 |
-| search | db+data | 1.020 | +0.580 | +131.5 | < 0.001 |
-| search | os | 0.422 | -0.019 | -4.2 | 0.999 |
-| search | os+data | 0.866 | +0.425 | +96.5 | < 0.001 |
-| search | os+db | 0.571 | +0.131 | +29.7 | < 0.001 |
-| search | os+db+data | 0.982 | +0.542 | +122.9 | < 0.001 |
-| search | app | 0.459 | +0.019 | +4.2 | 0.999 |
-| search | app+data | 0.881 | +0.440 | +99.9 | < 0.001 |
-| search | app+db | 0.570 | +0.129 | +29.4 | < 0.001 |
-| search | app+db+data | 1.023 | +0.583 | +132.2 | < 0.001 |
-| search | app+os | 0.443 | +0.002 | +0.4 | 1.000 |
-| search | app+os+data | 0.861 | +0.421 | +95.4 | < 0.001 |
-| search | app+os+db | 0.567 | +0.127 | +28.8 | < 0.001 |
-| search | app+os+db+data | 1.003 | +0.563 | +127.7 | < 0.001 |
-| notes | data | 0.432 | +0.001 | +0.3 | 1.000 |
-| notes | db | 0.443 | +0.012 | +2.8 | 0.995 |
-| notes | db+data | 0.459 | +0.028 | +6.6 | 0.133 |
-| notes | os | 0.436 | +0.005 | +1.1 | 1.000 |
-| notes | os+data | 0.430 | -0.001 | -0.2 | 1.000 |
-| notes | os+db | 0.453 | +0.023 | +5.2 | 0.499 |
-| notes | os+db+data | 0.449 | +0.018 | +4.1 | 0.853 |
-| notes | app | 0.446 | +0.016 | +3.6 | 0.947 |
-| notes | app+data | 0.446 | +0.016 | +3.6 | 0.941 |
-| notes | app+db | 0.448 | +0.017 | +3.9 | 0.898 |
-| notes | app+db+data | 0.463 | +0.032 | +7.4 | 0.043 |
-| notes | app+os | 0.439 | +0.008 | +1.8 | 1.000 |
-| notes | app+os+data | 0.443 | +0.012 | +2.8 | 0.996 |
-| notes | app+os+db | 0.446 | +0.015 | +3.5 | 0.956 |
-| notes | app+os+db+data | 0.460 | +0.029 | +6.8 | 0.104 |
-| prescription | data | 1.015 | +0.588 | +137.9 | 0.994 |
-| prescription | db | 0.554 | +0.127 | +29.8 | 1.000 |
-| prescription | db+data | 1.091 | +0.665 | +155.8 | 0.981 |
-| prescription | os | 0.429 | +0.003 | +0.6 | 1.000 |
-| prescription | os+data | 2.204 | +1.777 | +416.6 | 0.006 |
-| prescription | os+db | 0.555 | +0.128 | +30.0 | 1.000 |
-| prescription | os+db+data | 1.121 | +0.694 | +162.8 | 0.971 |
-| prescription | app | 0.443 | +0.016 | +3.8 | 1.000 |
-| prescription | app+data | 0.994 | +0.567 | +132.9 | 0.996 |
-| prescription | app+db | 0.566 | +0.139 | +32.6 | 1.000 |
-| prescription | app+db+data | 1.098 | +0.671 | +157.4 | 0.979 |
-| prescription | app+os | 0.445 | +0.018 | +4.3 | 1.000 |
-| prescription | app+os+data | 0.981 | +0.554 | +130.0 | 0.997 |
-| prescription | app+os+db | 0.566 | +0.140 | +32.7 | 1.000 |
-| prescription | app+os+db+data | 1.114 | +0.688 | +161.2 | 0.973 |
+| search | data | 0.949 | +0.519 | +120.5 | 0.999 |
+| search | db | 0.562 | +0.131 | +30.5 | 1.000 |
+| search | db+data | 1.119 | +0.689 | +160.0 | 0.988 |
+| search | os | 0.425 | -0.005 | -1.2 | 1.000 |
+| search | os+data | 0.995 | +0.564 | +131.1 | 0.999 |
+| search | os+db | 0.571 | +0.140 | +32.6 | 1.000 |
+| search | os+db+data | 1.107 | +0.677 | +157.2 | 0.990 |
+| search | app | 0.448 | +0.017 | +4.1 | 1.000 |
+| search | app+data | 1.002 | +0.571 | +132.7 | 0.998 |
+| search | app+db | 0.578 | +0.148 | +34.3 | 1.000 |
+| search | app+db+data | 1.126 | +0.696 | +161.7 | 0.987 |
+| search | app+os | 0.434 | +0.004 | +0.8 | 1.000 |
+| search | app+os+data | 2.352 | +1.921 | +446.4 | 0.007 |
+| search | app+os+db | 0.597 | +0.166 | +38.7 | 1.000 |
+| search | app+os+db+data | 1.131 | +0.700 | +162.7 | 0.986 |
+| notes | data | 0.429 | -0.001 | -0.1 | 1.000 |
+| notes | db | 0.444 | +0.014 | +3.4 | 0.981 |
+| notes | db+data | 0.445 | +0.016 | +3.6 | 0.961 |
+| notes | os | 0.426 | -0.003 | -0.8 | 1.000 |
+| notes | os+data | 0.429 | -0.001 | -0.1 | 1.000 |
+| notes | os+db | 0.447 | +0.018 | +4.1 | 0.900 |
+| notes | os+db+data | 0.463 | +0.034 | +7.9 | 0.038 |
+| notes | app | 0.450 | +0.021 | +4.8 | 0.732 |
+| notes | app+data | 0.447 | +0.018 | +4.2 | 0.885 |
+| notes | app+db | 0.471 | +0.042 | +9.7 | 0.002 |
+| notes | app+db+data | 0.457 | +0.028 | +6.4 | 0.221 |
+| notes | app+os | 0.444 | +0.014 | +3.4 | 0.981 |
+| notes | app+os+data | 0.452 | +0.023 | +5.4 | 0.536 |
+| notes | app+os+db | 0.452 | +0.023 | +5.3 | 0.555 |
+| notes | app+os+db+data | 0.459 | +0.029 | +6.8 | 0.152 |
+| prescription | data | 1.085 | +0.656 | +152.7 | < 0.001 |
+| prescription | db | 0.573 | +0.143 | +33.4 | < 0.001 |
+| prescription | db+data | 1.202 | +0.772 | +179.9 | < 0.001 |
+| prescription | os | 0.435 | +0.006 | +1.3 | 1.000 |
+| prescription | os+data | 1.076 | +0.647 | +150.7 | < 0.001 |
+| prescription | os+db | 0.561 | +0.131 | +30.6 | < 0.001 |
+| prescription | os+db+data | 1.265 | +0.835 | +194.6 | < 0.001 |
+| prescription | app | 0.440 | +0.010 | +2.4 | 1.000 |
+| prescription | app+data | 1.086 | +0.657 | +153.1 | < 0.001 |
+| prescription | app+db | 0.578 | +0.149 | +34.7 | < 0.001 |
+| prescription | app+db+data | 1.235 | +0.806 | +187.7 | < 0.001 |
+| prescription | app+os | 0.440 | +0.011 | +2.5 | 1.000 |
+| prescription | app+os+data | 1.086 | +0.656 | +152.9 | < 0.001 |
+| prescription | app+os+db | 0.579 | +0.150 | +34.8 | < 0.001 |
+| prescription | app+os+db+data | 1.231 | +0.802 | +186.8 | < 0.001 |
 
-**H2 rejected for: data on prescription, data on search, db on notes, db on search**
+**H2 rejected for: app on notes, data on prescription, data on search, db on notes, db on prescription**

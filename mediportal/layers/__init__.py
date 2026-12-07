@@ -6,5 +6,5 @@
     db_layer    Database: parameterised queries, read-only connections and
                 integrity triggers
     data_layer  Data: field encryption with per-patient keys, Ed25519
-                signatures and a hash-chained audit log
+                signatures and a keyed (HMAC) hash-chained audit log
 """

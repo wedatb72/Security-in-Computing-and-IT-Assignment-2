@@ -1,0 +1,8 @@
+[ok  ] 1 REPLACE (db layer only): change accepted=False, shown as genuine=False
+[ok  ] 1 REPLACE (data layer only): change accepted=True, shown as genuine=False
+[WEAK] 2 DATA only, password hashes in another column: leaked=True (known limitation, not fixed)
+[WEAK] 2 DATA only, prescriptions in another column: leaked=True (known limitation, not fixed)
+[ok  ] 3 audit chain recomputed by insider: after edit (False, 2), after recomputing all hashes (False, 1)
+[ok  ] 4 throttle reset by own login: 40 guesses, 35 refused with 429
+[ok  ] 5 TOTP code reused: same code twice -> [302, 401]
+6 data layer cost per call: decrypt one diagnosis 0.007 ms, verify one signature 0.120 ms, audit INSERT + commit 0.457 ms

@@ -16,6 +16,7 @@ it to a network.
 | 2 | Security layers (app, os, db, data) with on/off switches | done |
 | 3 | Evaluation harness: 16 configurations, block matrix, ANOVA | done |
 | 4 | Presentation (recorded video) | done |
+| 5 | Four fixes from the code review, second measured run | done |
 
 ## Setup (macOS, Python 3.11 or newer)
 
@@ -37,7 +38,7 @@ python -m pytest -q                       # automated tests
 python -m mediportal.app --layers all     # portal in the browser: http://127.0.0.1:5000
 python run_evaluation.py                  # full evaluation, about 1 to 2 minutes
 python run_robustness.py                  # robustness checks on an existing results/latency.csv
-python run_review_checks.py               # weaknesses outside the payload sets (see Limitations)
+python run_review_checks.py               # weaknesses found in the code review and their current state
 ```
 
 ## Evaluation (`run_evaluation.py`)
@@ -61,6 +62,11 @@ Output in `results/`: `matrix.csv`, `payload_results.csv`, `latency.csv`,
 `robustness.md`, `robustness.json`,
 `matrix_heatmap.png` and `latency_boxplot.png`.
 
+`results/before_fixes/` keeps the first measured run (macOS, 1 December 2026)
+from before the four fixes described under Limitations, so that both runs can be
+compared. Its `review_checks.txt` is the output of `run_review_checks.py` before
+the fixes (Linux container, 4 December 2026).
+
 Test accounts (synthetic): `an.patient` / `Mango#Tree91` (patient),
 `dr.nguyen` / `Pho-Saigon-2024` (clinician), `admin` / `Admin@MediPortal1` (admin).
 With the application layer on, staff accounts also need a TOTP code. The portal
@@ -82,43 +88,59 @@ Each attack has 20 payloads in `attacks/payloads/`. All patient data is syntheti
 
 | Layer | Controls | Attacks it stops on its own |
 |---|---|---|
-| `app` | Search allow-list, output encoding, CSP and security headers, device allow-list, login throttling (5 failures / 15 min), TOTP MFA for staff | 1, 2, 3, 4 |
+| `app` | Search allow-list, output encoding, CSP and security headers, device allow-list, login throttling (5 failures per address and 10 per account in 15 min), single-use TOTP codes for staff | 1, 2, 3, 4 |
 | `os` | `ping` without a shell (argument list), option-injection guard, absolute program path, minimal environment, timeout | 3 |
-| `db` | Parameterised queries, read-only connections, plain-text trigger on notes, append-only prescriptions | 1, 2, 5 (UPDATE and DELETE only) |
-| `data` | AES-256-GCM diagnosis encryption with per-patient HKDF keys and key-release check, Ed25519 prescription signatures, SHA-256 hash-chained audit log | 1 (diagnoses only), 5 |
+| `db` | Parameterised queries, read-only connections, plain-text trigger on notes, append-only prescriptions (no UPDATE, DELETE or REPLACE) | 1, 2, 5 (not forged new rows) |
+| `data` | AES-256-GCM diagnosis encryption with per-patient HKDF keys and key-release check, Ed25519 prescription signatures, HMAC-SHA256 chained audit log | 1 (diagnoses only), 5 |
 
 Measured with 20 payloads per attack, every attack except credential stuffing is
 stopped by at least two independent layers. Credential stuffing depends on the
 application layer alone (throttling and MFA are both application controls).
-A code review after the measured run found two bypasses outside the payload
-sets (see Limitations). Against them, only SQL injection, stored XSS and command
-injection keep two independent layers; insider tampering rests on the data layer.
+A code review after the first measured run found two bypasses outside the
+payload sets. The REPLACE bypass of the database layer is now fixed, but a
+forged new prescription still passes it, and the data layer still protects
+only diagnoses. Against these, SQL injection, stored XSS and command injection
+keep two independent layers; insider tampering rests on the data layer.
+
+## Fixes after the code review
+
+A code review after the first measured run found five weaknesses outside the
+payload sets. Four are fixed; `run_review_checks.py` shows the state of all five.
+
+1. **REPLACE bypass (db):** a third trigger refuses an INSERT that reuses an
+   existing prescription id. Before, `INSERT OR REPLACE` deleted the old row
+   without firing the DELETE trigger (SQLite fires it on REPLACE only when
+   recursive triggers are on).
+2. **Throttle reset (app):** a successful login no longer resets the counter of
+   its address, so an attacker with an own account cannot keep guessing. A
+   per-account limit (10 failures in 15 minutes) was added.
+3. **TOTP reuse (app):** the last accepted time step is stored per account, so
+   each code works only once (RFC 6238, Section 5.2).
+4. **Unkeyed audit chain (data):** entries are chained with HMAC-SHA256 under a
+   per-instance key instead of plain SHA-256, so an insider who can write the
+   database but does not hold the key cannot recompute the chain.
 
 ## Limitations
-
-`run_review_checks.py` reproduces the first five points.
 
 - With only the data layer active, SQL injection still reveals other columns:
   only diagnoses are encrypted. A UNION payload that puts password hashes or
   other patients' prescriptions outside the diagnosis column leaks them, and
   names leak as well. The 20 payloads place hashes only in the diagnosis column.
-- The append-only trigger does not stop `INSERT OR REPLACE` (SQLite does not
-  fire DELETE triggers for REPLACE unless recursive triggers are on) or a forged
-  new prescription. Only the data layer's signature detects both. A trigger that
-  refuses an INSERT with an existing id would close the REPLACE bypass.
-- The audit hash chain uses no key. An insider who can write the database can
-  edit an entry and recompute every later hash. It also does not detect the
-  removal of the newest entries. Fixes: HMAC-SHA256 and an external anchor.
-- A successful login resets the throttle counter of its address, so an attacker
-  with an own account can keep guessing. There is no per-account limit.
-- A TOTP code is accepted more than once within its time step.
+  This is not fixed.
+- A forged new prescription passes the database layer, because inserts must be
+  allowed. Only the data layer's signature detects it.
+- The audit chain does not detect the removal of the newest entries; that needs
+  an anchor outside the database.
+- The per-account limit lets anyone who knows a username lock that account for
+  15 minutes (T8).
 - Credential stuffing results depend on the list: both valid pairs belong to
   staff, so TOTP alone blocks them. A valid patient pair would pass the
   application layer if it came before the throttle took effect.
 - Most of the data layer's latency comes from writing one audit entry (INSERT
   and commit) per search or prescription request, not from cryptography.
-- Keys are generated per instance and held in memory. A real deployment would
-  keep them in a hardware security module or key management service.
+- Keys, including the audit key, are generated per instance and held in memory.
+  A real deployment would keep them in a hardware security module or key
+  management service.
 - Running the portal as an unprivileged operating system user is part of the
   design but is not automated here, because it needs administrator rights.
 
@@ -129,7 +151,7 @@ mediportal/      Flask application, database seed, templates, layer config
 mediportal/layers/  app_layer, os_layer, db_layer, data_layer
 harness/         block matrix, latency measurement, statistics, figures
 run_evaluation.py   full evaluation, writes results/
-run_review_checks.py  bypasses and cost breakdown found in the code review
+run_review_checks.py  state of the code-review findings and cost breakdown
 attacks/         one module per attack + payload files
 tests/           pytest suite
 run_attacks.py   command-line attack runner

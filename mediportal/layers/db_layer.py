@@ -7,8 +7,12 @@ Controls:
       injection in a search could not modify data                (attack 1)
     * a trigger that keeps clinical notes plain text, so stored markup can
       never reach a browser                                      (attack 2)
-    * append-only prescriptions: UPDATE and DELETE are refused; corrections
-      must be issued as new prescriptions                        (attack 5)
+    * append-only prescriptions: UPDATE and DELETE are refused, and so is an
+      INSERT that reuses an existing id. Without that third trigger,
+      INSERT OR REPLACE would delete the old row without firing the DELETE
+      trigger (SQLite fires DELETE triggers on REPLACE only when
+      recursive_triggers is on). Corrections must be issued as new
+      prescriptions                                              (attack 5)
 
 The triggers model a least-privilege database design: the portal and its
 staff hold data manipulation rights only, while changing the schema requires a
@@ -36,6 +40,13 @@ END;
 
 CREATE TRIGGER IF NOT EXISTS prescriptions_no_delete
 BEFORE DELETE ON prescriptions
+BEGIN
+    SELECT RAISE(ABORT, 'prescriptions are append-only');
+END;
+
+CREATE TRIGGER IF NOT EXISTS prescriptions_no_replace
+BEFORE INSERT ON prescriptions
+WHEN EXISTS (SELECT 1 FROM prescriptions WHERE id = NEW.id)
 BEGIN
     SELECT RAISE(ABORT, 'prescriptions are append-only');
 END;

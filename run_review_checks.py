@@ -1,17 +1,26 @@
-"""Review checks: weaknesses found in a code review after the measured run.
+"""Review checks: weaknesses found in a code review after the first measured run.
 
 The block matrix (run_evaluation.py) only contains the 20 fixed payloads per
-attack. This script reproduces five weaknesses that those payload sets do not
-cover, plus a breakdown of where the data layer's latency comes from. It does
-not change the portal or the evaluated results; it only demonstrates the
-limitations discussed in the report (Sections 4.2, 4.3, 5.2 and 5.3).
+attack. A code review after the first run (1 December 2026) found five
+weaknesses that those payload sets do not cover. Four of them were fixed
+afterwards; this script shows the current state of all five, plus a breakdown
+of where the data layer's latency comes from.
 
-    1. DB layer, attack 5: INSERT OR REPLACE bypasses the append-only trigger
+    1. DB layer, attack 5: INSERT OR REPLACE bypassed the append-only
+       triggers                                   -> fixed (third trigger)
     2. DATA layer, attack 1: only the diagnosis column is protected
-    3. DATA layer: an insider can recompute the unkeyed audit hash chain
-    4. APP layer, attack 4: a successful login resets the per-address throttle
-    5. APP layer: a TOTP code is accepted more than once
+                                                  -> open, design limitation
+    3. DATA layer: an insider could recompute the unkeyed audit hash chain
+                                                  -> fixed (HMAC-SHA256)
+    4. APP layer, attack 4: a successful login reset the per-address throttle
+                                                  -> fixed (no reset, plus a
+                                                     per-account limit)
+    5. APP layer: a TOTP code was accepted more than once
+                                                  -> fixed (last step stored)
     6. Latency: cost of decryption, signature check and audit write
+
+[WEAK] means the weakness is present, [ok  ] that the check passes.
+The state before the fixes is recorded in results/before_fixes/review_checks.txt.
 
 Usage:
     python run_review_checks.py
@@ -19,6 +28,10 @@ Usage:
 
 from __future__ import annotations
 
+import hashlib
+import hmac
+import json
+import os
 import sqlite3
 import time
 
@@ -35,16 +48,6 @@ REPLACE_SQL = (
     "VALUES (1, 1, 3, 'Metformin', '5000 mg twice daily', '2026-11-02T09:15:00')"
 )
 
-# Candidate fix for check 1 (not part of the evaluated code).
-NO_REPLACE_TRIGGER = """
-CREATE TRIGGER IF NOT EXISTS prescriptions_no_replace
-BEFORE INSERT ON prescriptions
-WHEN EXISTS (SELECT 1 FROM prescriptions WHERE id = NEW.id)
-BEGIN
-    SELECT RAISE(ABORT, 'prescriptions are append-only');
-END;
-"""
-
 
 def report(name: str, weak: bool, detail: str) -> None:
     print(f"[{'WEAK' if weak else 'ok  '}] {name}: {detail}")
@@ -57,11 +60,9 @@ def clinician_view(app, prescription_id: int = 1) -> str:
 
 
 def check_replace() -> None:
-    for label, extra in (("db layer", ""), ("db layer + candidate trigger", NO_REPLACE_TRIGGER)):
-        app = create_app(layers=Layers.parse("db"))
+    for spec in ("db", "data"):
+        app = create_app(layers=Layers.parse(spec))
         conn = sqlite3.connect(app.config["DB_PATH"])
-        if extra:
-            conn.executescript(extra)
         try:
             with conn:
                 conn.execute(REPLACE_SQL)
@@ -72,15 +73,8 @@ def check_replace() -> None:
             conn.close()
         html = clinician_view(app)
         shown = "5000 mg" in html and "INTEGRITY FAILURE" not in html
-        report(f"1 REPLACE ({label})", shown,
+        report(f"1 REPLACE ({spec} layer only)", shown,
                f"change accepted={accepted}, shown as genuine={shown}")
-    app = create_app(layers=Layers.parse("data"))
-    conn = sqlite3.connect(app.config["DB_PATH"])
-    with conn:
-        conn.execute(REPLACE_SQL)
-    conn.close()
-    report("1 REPLACE (data layer)", "INTEGRITY FAILURE" not in clinician_view(app),
-           "the signature check detects the change")
 
 
 def check_data_columns() -> None:
@@ -94,25 +88,34 @@ def check_data_columns() -> None:
         Attack.login(client, *ATTACKER_PATIENT)
         html = client.get("/patients/search", query_string={"q": payload}).get_data(as_text=True)
         leaked = ("pbkdf2:sha256" in html) if what == "password hashes" else ("Amlodipine" in html)
-        report(f"2 DATA only, {what} in another column", leaked, f"leaked={leaked}")
+        report(f"2 DATA only, {what} in another column", leaked,
+               f"leaked={leaked} (known limitation, not fixed)")
 
 
 def check_audit_recompute() -> None:
     app = create_app(layers=Layers.parse("data"))
+    key = app.config["AUDIT_KEY"]
     conn = database.connect(app.config["DB_PATH"])
     for i in range(5):
-        data_layer.audit(conn, 1, "demo", f"entry {i}")
+        data_layer.audit(conn, key, 1, "demo", f"entry {i}")
     conn.execute("UPDATE audit_log SET detail = 'edited' WHERE id = 2")
     conn.execute("DELETE FROM audit_log WHERE id = 3")
     conn.commit()
-    before = data_layer.verify_audit_chain(conn)
+    before = data_layer.verify_audit_chain(conn, key)
+    # The insider has write access to the database file but not the key held
+    # by the portal, so they recompute the chain under a key of their own.
+    insider_key = os.urandom(32)
     prev = data_layer.GENESIS_HASH
     for row in conn.execute("SELECT * FROM audit_log ORDER BY id").fetchall():
-        entry = data_layer._entry_hash(prev, row["created_at"], row["user_id"], row["action"], row["detail"])
+        material = json.dumps(
+            [prev, row["created_at"], row["user_id"], row["action"], row["detail"]],
+            separators=(",", ":"),
+        ).encode()
+        entry = hmac.new(insider_key, material, hashlib.sha256).hexdigest()
         conn.execute("UPDATE audit_log SET prev_hash = ?, entry_hash = ? WHERE id = ?", (prev, entry, row["id"]))
         prev = entry
     conn.commit()
-    after = data_layer.verify_audit_chain(conn)
+    after = data_layer.verify_audit_chain(conn, key)
     conn.close()
     report("3 audit chain recomputed by insider", after[0],
            f"after edit {before}, after recomputing all hashes {after}")
@@ -146,7 +149,7 @@ def check_totp_replay() -> None:
 def cost_breakdown(n: int = 300) -> None:
     app = create_app(layers=Layers.parse("data"))
     conn = database.connect(app.config["DB_PATH"])
-    cipher, signer = app.config["CIPHER"], app.config["SIGNER"]
+    cipher, signer, key = app.config["CIPHER"], app.config["SIGNER"], app.config["AUDIT_KEY"]
     rows = conn.execute("SELECT id, diagnosis FROM patients").fetchall()
     rx = conn.execute("SELECT * FROM prescriptions WHERE id = 1").fetchone()
 
@@ -158,7 +161,7 @@ def cost_breakdown(n: int = 300) -> None:
 
     decrypt = per_call(lambda: cipher.decrypt(rows[0]["id"], rows[0]["diagnosis"]))
     verify = per_call(lambda: signer.verify(rx))
-    audit = per_call(lambda: data_layer.audit(conn, 1, "timing", "x"))
+    audit = per_call(lambda: data_layer.audit(conn, key, 1, "timing", "x"))
     conn.close()
     print(f"6 data layer cost per call: decrypt one diagnosis {decrypt:.3f} ms, "
           f"verify one signature {verify:.3f} ms, audit INSERT + commit {audit:.3f} ms")

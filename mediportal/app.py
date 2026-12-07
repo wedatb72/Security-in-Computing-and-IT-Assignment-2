@@ -76,11 +76,13 @@ def create_app(work_dir: Path | None = None, layers: Layers | None = None) -> Fl
         app.config["CIPHER"].encrypt_all_diagnoses(setup)
         app.config["SIGNER"] = data_layer.PrescriptionSigner()
         app.config["SIGNER"].sign_all(setup)
+        app.config["AUDIT_KEY"] = data_layer.new_audit_key()
     if layers.db:
         db_layer.harden_schema(setup)
     if layers.app:
         app.config["TOTP_SECRETS"] = app_layer.enrol_staff_mfa(setup)
-        app.config["THROTTLE"] = app_layer.LoginThrottle()
+        app.config["THROTTLE"] = app_layer.LoginThrottle(max_failures=5)           # per address
+        app.config["ACCOUNT_THROTTLE"] = app_layer.LoginThrottle(max_failures=10)  # per account
     setup.close()
 
     # ------------------------------------------------------------------ helpers
@@ -114,7 +116,7 @@ def create_app(work_dir: Path | None = None, layers: Layers | None = None) -> Fl
         """Data layer: record security-relevant events in the hash chain."""
         if layers.data:
             uid = user_id if user_id is not None else session.get("user_id")
-            data_layer.audit(get_db(), uid, action, detail)
+            data_layer.audit(get_db(), app.config["AUDIT_KEY"], uid, action, detail)
 
     def current_user() -> sqlite3.Row | None:
         uid = session.get("user_id")
@@ -157,8 +159,12 @@ def create_app(work_dir: Path | None = None, layers: Layers | None = None) -> Fl
         username = request.form.get("username", "")
         password = request.form.get("password", "")
         client_key = request.remote_addr or "unknown"
+        account_key = username.strip().lower()
 
-        if layers.app and app.config["THROTTLE"].is_blocked(client_key):
+        if layers.app and (
+            app.config["THROTTLE"].is_blocked(client_key)
+            or app.config["ACCOUNT_THROTTLE"].is_blocked(account_key)
+        ):
             audit("login_throttled", username, user_id=None)
             return render_template(
                 "login.html", mfa=True,
@@ -168,17 +174,23 @@ def create_app(work_dir: Path | None = None, layers: Layers | None = None) -> Fl
         user = get_db().execute("SELECT * FROM users WHERE username = ?", (username,)).fetchone()
         ok = user is not None and check_password_hash(user["password_hash"], password)
         if ok and layers.app and user["role"] in app_layer.STAFF_ROLES:
-            ok = app_layer.verify_totp(user["totp_secret"], request.form.get("otp", ""))
+            step = app_layer.verify_totp(
+                user["totp_secret"], request.form.get("otp", ""), user["totp_last_step"]
+            )
+            ok = step is not None and app_layer.mark_totp_used(get_db(), user["id"], step)
         if not ok:
             if layers.app:
                 app.config["THROTTLE"].record_failure(client_key)
+                app.config["ACCOUNT_THROTTLE"].record_failure(account_key)
             audit("login_failure", username, user_id=None)
             return render_template(
                 "login.html", mfa=layers.app, error="Invalid username, password or code."
             ), 401
 
         if layers.app:
-            app.config["THROTTLE"].reset(client_key)
+            # Only the account's own counter is reset (consecutive failures).
+            # The address counter is kept, see LoginThrottle.
+            app.config["ACCOUNT_THROTTLE"].reset(account_key)
         session.clear()
         session["user_id"] = user["id"]
         audit("login_success", username, user_id=user["id"])
@@ -329,7 +341,7 @@ def create_app(work_dir: Path | None = None, layers: Layers | None = None) -> Fl
             return render_template("audit.html", user=g.user, enabled=False, entries=[], chain=None)
         conn = get_db()
         entries = conn.execute("SELECT * FROM audit_log ORDER BY id DESC LIMIT 50").fetchall()
-        chain = data_layer.verify_audit_chain(conn)
+        chain = data_layer.verify_audit_chain(conn, app.config["AUDIT_KEY"])
         return render_template("audit.html", user=g.user, enabled=True, entries=entries, chain=chain)
 
     return app

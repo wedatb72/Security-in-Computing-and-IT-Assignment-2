@@ -10,17 +10,20 @@ Controls:
       key, and every prescription is verified before it is shown (attack 5)
     * A hash-chained audit log in which every entry commits to the hash of
       the previous entry, so deleting or editing an entry breaks the chain
-      (accountability and nonrepudiation)
+      (accountability and nonrepudiation). The chain is keyed (HMAC-SHA256):
+      an insider who can write the database but does not hold the key cannot
+      recompute the later hashes after an edit
 
-In production, the master key and the private signing keys would live in a
-hardware security module or key management service. In this prototype they
-are generated per portal instance and kept in memory.
+In production, the master key, the audit key and the private signing keys
+would live in a hardware security module or key management service. In this
+prototype they are generated per portal instance and kept in memory.
 """
 
 from __future__ import annotations
 
 import base64
 import hashlib
+import hmac
 import json
 import os
 import sqlite3
@@ -176,14 +179,23 @@ class PrescriptionSigner:
 GENESIS_HASH = "0" * 64
 
 
-def _entry_hash(prev_hash: str, created_at: str, user_id: int | None, action: str, detail: str) -> str:
+def new_audit_key() -> bytes:
+    """256-bit key for the audit chain, generated per portal instance."""
+    return os.urandom(32)
+
+
+def _entry_hash(
+    key: bytes, prev_hash: str, created_at: str, user_id: int | None, action: str, detail: str
+) -> str:
     material = json.dumps(
         [prev_hash, created_at, user_id, action, detail], separators=(",", ":")
     ).encode()
-    return hashlib.sha256(material).hexdigest()
+    return hmac.new(key, material, hashlib.sha256).hexdigest()
 
 
-def audit(conn: sqlite3.Connection, user_id: int | None, action: str, detail: str = "") -> None:
+def audit(
+    conn: sqlite3.Connection, key: bytes, user_id: int | None, action: str, detail: str = ""
+) -> None:
     """Append one entry that commits to the hash of the previous entry."""
     last = conn.execute("SELECT entry_hash FROM audit_log ORDER BY id DESC LIMIT 1").fetchone()
     prev_hash = last["entry_hash"] if last else GENESIS_HASH
@@ -192,17 +204,17 @@ def audit(conn: sqlite3.Connection, user_id: int | None, action: str, detail: st
         "INSERT INTO audit_log (created_at, user_id, action, detail, prev_hash, entry_hash) "
         "VALUES (?, ?, ?, ?, ?, ?)",
         (created_at, user_id, action, detail, prev_hash,
-         _entry_hash(prev_hash, created_at, user_id, action, detail)),
+         _entry_hash(key, prev_hash, created_at, user_id, action, detail)),
     )
     conn.commit()
 
 
-def verify_audit_chain(conn: sqlite3.Connection) -> tuple[bool, int | None]:
+def verify_audit_chain(conn: sqlite3.Connection, key: bytes) -> tuple[bool, int | None]:
     """Recompute the chain. Returns (True, None) or (False, id of first bad entry)."""
     expected_prev = GENESIS_HASH
     for row in conn.execute("SELECT * FROM audit_log ORDER BY id"):
         recomputed = _entry_hash(
-            row["prev_hash"], row["created_at"], row["user_id"], row["action"], row["detail"]
+            key, row["prev_hash"], row["created_at"], row["user_id"], row["action"], row["detail"]
         )
         if row["prev_hash"] != expected_prev or row["entry_hash"] != recomputed:
             return False, row["id"]
